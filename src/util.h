@@ -60,10 +60,18 @@ inline std::string _(const char* psz)
 void SetupEnvironment();
 bool SetupNetworking();
 
+/** error()'s format string plus the caller's location, so each call site is rate limited on its own. */
+struct ErrorFormat {
+    const char* fmt;
+    std::source_location loc;
+    ErrorFormat(const char* fmt_in, std::source_location loc_in = std::source_location::current()) : fmt(fmt_in), loc(loc_in) {}
+};
+
+/** Log an error and return false. */
 template<typename... Args>
-bool error(const char* fmt, const Args&... args)
+bool error(ErrorFormat format, const Args&... args)
 {
-    LogPrintf("ERROR: %s\n", tfm::format(fmt, args...));
+    LogPrintFormatInternal(SourceLocation{format.loc.function_name(), format.loc.file_name(), format.loc.line()}, BCLog::ALL, BCLog::Level::Error, /*should_ratelimit=*/true, format.fmt, args...);
     return false;
 }
 
